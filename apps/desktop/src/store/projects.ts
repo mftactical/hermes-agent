@@ -151,8 +151,12 @@ export function resolveNewSessionCwd(): string {
   return workspaceCwdForNewSession()
 }
 
-const underPath = (parent: string, child: string): boolean =>
-  child === parent || child.startsWith(parent.endsWith('/') ? parent : `${parent}/`)
+const underPath = (parent: string, child: string): boolean => {
+  const base = parent.replace(/[/\\]+$/, '')
+  const target = child.replace(/[/\\]+$/, '')
+
+  return target === base || target.startsWith(`${base}/`) || target.startsWith(`${base}\\`)
+}
 
 // The project (explicit or auto) that owns `cwd`, by longest path match across
 // the live tree. Null when no project covers it (it'll surface as a fresh
