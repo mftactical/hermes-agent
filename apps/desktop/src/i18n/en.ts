@@ -1525,6 +1525,8 @@ export const en: Translations = {
       noColor: 'No color',
       menuAddFolder: 'Add folder',
       menuSetActive: 'Set active',
+      menuSetPrimary: 'Set as primary',
+      menuArchive: 'Archive',
       menuDelete: 'Delete',
       reveal: 'Reveal in folder',
       copyPath: 'Copy path',
@@ -1532,6 +1534,7 @@ export const en: Translations = {
       createFailed: 'Could not create project',
       staleBackend:
         'Update the Hermes backend to create projects — your backend is older than this desktop app (Settings → Updates → Backend).',
+      archiveConfirm: 'This hides the project from the sidebar. Files, git repos, and worktrees stay untouched.',
       deleteConfirm: 'This removes the saved project from Hermes. Files, git repos, and worktrees stay untouched.',
       startWork: 'New worktree',
       newWorktreeTitle: 'New worktree',
