@@ -10,6 +10,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
@@ -18,12 +21,16 @@ import { PROFILE_SWATCHES } from '@/lib/profile-color'
 import { cn } from '@/lib/utils'
 import { $panesFlipped, dismissAutoProject } from '@/store/layout'
 import {
+  $projects,
+  archiveProject,
   copyPath,
   deleteProject,
   openProjectAddFolder,
   openProjectRename,
+  removeProjectFolder,
   revealPath,
   setActiveProject,
+  setProjectPrimaryFolder,
   updateProject
 } from '@/store/projects'
 
@@ -88,7 +95,10 @@ export function ProjectMenu({
   const { t } = useI18n()
   const p = t.sidebar.projects
   const target = { id: project.id, name: project.label }
+  const savedProject = useStore($projects).find(item => item.id === project.id)
+  const folders = savedProject?.folders ?? []
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   // Open toward the content area: right when the sidebar is on the left, left
   // when the panes are flipped (sidebar on the right).
@@ -109,6 +119,17 @@ export function ProjectMenu({
       onExitScope?.()
     }
   }
+
+  const confirmArchive = async () => {
+    await archiveProject(project.id)
+
+    if (scoped) {
+      onExitScope?.()
+    }
+  }
+
+  const folderLabel = (folder: { label: null | string; path: string }) =>
+    folder.label?.trim() || folder.path.split(/[/\\]/).filter(Boolean).pop() || folder.path
 
   const trigger = (
     <DropdownMenuTrigger asChild>
@@ -158,9 +179,52 @@ export function ProjectMenu({
                 <Codicon name="new-folder" size="0.875rem" />
                 <span>{p.menuAddFolder}</span>
               </DropdownMenuItem>
+              {folders.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Codicon name="folder" size="0.875rem" />
+                    <span>{p.foldersLabel}</span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-60">
+                    {folders.map(folder => (
+                      <DropdownMenuSub key={folder.path}>
+                        <DropdownMenuSubTrigger className="max-w-60">
+                          <Codicon name={folder.is_primary ? 'home' : 'folder'} size="0.875rem" />
+                          <span className="min-w-0 flex-1 truncate">{folderLabel(folder)}</span>
+                          {folder.is_primary && (
+                            <span className="ml-auto text-[0.625rem] uppercase text-(--ui-text-tertiary)">
+                              {p.primaryBadge}
+                            </span>
+                          )}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="w-44">
+                          <DropdownMenuItem
+                            disabled={folder.is_primary}
+                            onSelect={() => void setProjectPrimaryFolder(project.id, folder.path)}
+                          >
+                            <Codicon name="home" size="0.875rem" />
+                            <span>{p.menuSetPrimary}</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => void removeProjectFolder(project.id, folder.path)}
+                            variant="destructive"
+                          >
+                            <Codicon name="trash" size="0.875rem" />
+                            <span>{p.removeFolder}</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuSub>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
               <DropdownMenuItem disabled={isActive} onSelect={() => void setActiveProject(project.id)}>
                 <Codicon name="target" size="0.875rem" />
                 <span>{p.menuSetActive}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setConfirmArchiveOpen(true)}>
+                <Codicon name="archive" size="0.875rem" />
+                <span>{p.menuArchive}</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
             </>
@@ -221,6 +285,14 @@ export function ProjectMenu({
           ))}
         </div>
       </PopoverContent>
+      <ConfirmDialog
+        confirmLabel={p.menuArchive}
+        description={p.archiveConfirm}
+        onClose={() => setConfirmArchiveOpen(false)}
+        onConfirm={confirmArchive}
+        open={confirmArchiveOpen}
+        title={`${p.menuArchive} "${project.label}"?`}
+      />
       <ConfirmDialog
         confirmLabel={p.menuDelete}
         description={p.deleteConfirm}
