@@ -4,6 +4,7 @@ import { $sidebarAgentsGrouped } from '@/store/layout'
 
 import {
   $activeProjectId,
+  $projectTree,
   $projectScope,
   $projectsRpcAvailable,
   $worktreeRefreshToken,
@@ -13,6 +14,7 @@ import {
   exitProjectScope,
   openProjectCreate,
   pickProjectFolder,
+  projectIdForCwd,
   refreshProjects,
   refreshWorktrees
 } from './projects'
@@ -86,6 +88,27 @@ describe('worktree refresh', () => {
     const before = $worktreeRefreshToken.get()
     refreshWorktrees()
     expect($worktreeRefreshToken.get()).toBe(before + 1)
+  })
+})
+
+describe('projectIdForCwd', () => {
+  beforeEach(() => {
+    $projectTree.set([])
+  })
+
+  it('matches child paths under a Windows project folder', () => {
+    $projectTree.set([
+      {
+        id: 'p_accounting',
+        label: 'Accounting',
+        path: 'C:\\accounting_software_mf',
+        repos: [],
+        sessionCount: 0
+      }
+    ])
+
+    expect(projectIdForCwd('C:\\accounting_software_mf\\src')).toBe('p_accounting')
+    expect(projectIdForCwd('C:\\accounting_software_mf_extra')).toBeNull()
   })
 })
 
