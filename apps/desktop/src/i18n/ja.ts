@@ -1516,6 +1516,8 @@ export const ja = defineLocale({
       noColor: '色なし',
       menuAddFolder: 'フォルダを追加',
       menuSetActive: 'アクティブに設定',
+      menuSetPrimary: 'プライマリに設定',
+      menuArchive: 'アーカイブ',
       menuDelete: '削除',
       reveal: 'フォルダで表示',
       copyPath: 'パスをコピー',
@@ -1523,6 +1525,7 @@ export const ja = defineLocale({
       createFailed: 'プロジェクトを作成できませんでした',
       staleBackend:
         'プロジェクトを作成するには Hermes バックエンドを更新してください。バックエンドがこのデスクトップアプリより古いです（設定 → 更新 → バックエンド）。',
+      archiveConfirm: 'このプロジェクトをサイドバーから非表示にします。ファイル・git リポジトリ・ワークツリーはそのまま残ります。',
       deleteConfirm:
         'Hermes から保存済みプロジェクトを削除します。ファイル・git リポジトリ・ワークツリーはそのまま残ります。',
       startWork: '新しいワークツリー',

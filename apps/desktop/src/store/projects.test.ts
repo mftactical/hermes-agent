@@ -4,17 +4,23 @@ import { $sidebarAgentsGrouped } from '@/store/layout'
 
 import {
   $activeProjectId,
+  $projects,
   $projectScope,
   $projectsRpcAvailable,
+  $projectTree,
   $worktreeRefreshToken,
   ALL_PROJECTS,
+  archiveProject,
   createProject,
   enterProject,
   exitProjectScope,
   openProjectCreate,
   pickProjectFolder,
+  projectIdForCwd,
   refreshProjects,
-  refreshWorktrees
+  refreshWorktrees,
+  removeProjectFolder,
+  setProjectPrimaryFolder
 } from './projects'
 
 vi.mock('@/i18n', () => ({
@@ -86,6 +92,27 @@ describe('worktree refresh', () => {
     const before = $worktreeRefreshToken.get()
     refreshWorktrees()
     expect($worktreeRefreshToken.get()).toBe(before + 1)
+  })
+})
+
+describe('projectIdForCwd', () => {
+  beforeEach(() => {
+    $projectTree.set([])
+  })
+
+  it('matches child paths under a Windows project folder', () => {
+    $projectTree.set([
+      {
+        id: 'p_accounting',
+        label: 'Accounting',
+        path: 'C:\\accounting_software_mf',
+        repos: [],
+        sessionCount: 0
+      }
+    ])
+
+    expect(projectIdForCwd('C:\\accounting_software_mf\\src')).toBe('p_accounting')
+    expect(projectIdForCwd('C:\\accounting_software_mf_extra')).toBeNull()
   })
 })
 
@@ -164,6 +191,91 @@ describe('createProject', () => {
       'sidebar.projects.staleBackend'
     )
     expect($projectsRpcAvailable.get()).toBe(false)
+  })
+})
+
+describe('project management actions', () => {
+  const project = {
+    archived: false,
+    board_slug: null,
+    color: null,
+    created_at: 0,
+    description: null,
+    folders: [
+      { added_at: 0, is_primary: true, label: null, path: '/srv/demo' },
+      { added_at: 1, is_primary: false, label: null, path: '/srv/extra' }
+    ],
+    icon: null,
+    id: 'p_demo',
+    name: 'Demo',
+    primary_path: '/srv/demo',
+    slug: 'demo'
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    $activeProjectId.set('p_demo')
+    $projects.set([project])
+    $projectTree.set([{ id: 'p_demo', label: 'Demo', path: '/srv/demo', repos: [], sessionCount: 0 }])
+  })
+
+  it('sets a project folder as primary through the gateway', async () => {
+    const request = vi.fn(async (method: string) => {
+      if (method === 'projects.tree') {
+        return { active_id: 'p_demo', projects: $projectTree.get(), scoped_session_ids: [] }
+      }
+
+      return { active_id: 'p_demo', project, projects: $projects.get() }
+    })
+
+    activeGateway.mockReturnValue({ connectionState: 'open', request } as never)
+
+    await setProjectPrimaryFolder('p_demo', '/srv/extra')
+
+    expect(request).toHaveBeenCalledWith('projects.set_primary', { id: 'p_demo', path: '/srv/extra' })
+    expect($projects.get()[0].primary_path).toBe('/srv/extra')
+    expect($projects.get()[0].folders.find(folder => folder.path === '/srv/extra')?.is_primary).toBe(true)
+    expect($projectTree.get()[0].path).toBe('/srv/extra')
+  })
+
+  it('removes a project folder and promotes the next folder when primary was removed', async () => {
+    const request = vi.fn(async (method: string) => {
+      if (method === 'projects.tree') {
+        return { active_id: 'p_demo', projects: $projectTree.get(), scoped_session_ids: [] }
+      }
+
+      return { active_id: 'p_demo', project, projects: $projects.get() }
+    })
+
+    activeGateway.mockReturnValue({ connectionState: 'open', request } as never)
+
+    await removeProjectFolder('p_demo', '/srv/demo')
+
+    expect(request).toHaveBeenCalledWith('projects.remove_folder', { id: 'p_demo', path: '/srv/demo' })
+    expect($projects.get()[0].folders.map(folder => folder.path)).toEqual(['/srv/extra'])
+    expect($projects.get()[0].primary_path).toBe('/srv/extra')
+    expect($projectTree.get()[0].path).toBe('/srv/extra')
+  })
+
+  it('archives a project through the gateway and removes it from the visible tree', async () => {
+    const archived = { ...project, archived: true }
+
+    const request = vi.fn(async (method: string) => {
+      if (method === 'projects.archive') {
+        return { active_id: null, projects: [archived] }
+      }
+
+      return { active_id: null, projects: [], scoped_session_ids: [] }
+    })
+
+    activeGateway.mockReturnValue({ connectionState: 'open', request } as never)
+
+    await archiveProject('p_demo')
+
+    expect(request).toHaveBeenCalledWith('projects.archive', { id: 'p_demo' })
+    expect($projects.get()[0].archived).toBe(true)
+    expect($projectTree.get()).toEqual([])
+    expect($activeProjectId.get()).toBeNull()
   })
 })
 

@@ -1303,12 +1303,15 @@ export interface Translations {
       noColor: string
       menuAddFolder: string
       menuSetActive: string
+      menuSetPrimary: string
+      menuArchive: string
       menuDelete: string
       reveal: string
       copyPath: string
       removeFromSidebar: string
       createFailed: string
       staleBackend: string
+      archiveConfirm: string
       deleteConfirm: string
       startWork: string
       newWorktreeTitle: string

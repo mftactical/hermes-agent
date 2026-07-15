@@ -151,8 +151,12 @@ export function resolveNewSessionCwd(): string {
   return workspaceCwdForNewSession()
 }
 
-const underPath = (parent: string, child: string): boolean =>
-  child === parent || child.startsWith(parent.endsWith('/') ? parent : `${parent}/`)
+const underPath = (parent: string, child: string): boolean => {
+  const base = parent.replace(/[/\\]+$/, '')
+  const target = child.replace(/[/\\]+$/, '')
+
+  return target === base || target.startsWith(`${base}/`) || target.startsWith(`${base}\\`)
+}
 
 // The project (explicit or auto) that owns `cwd`, by longest path match across
 // the live tree. Null when no project covers it (it'll surface as a fresh
@@ -575,6 +579,55 @@ export async function addProjectFolder(
   reconcileProjects()
 }
 
+const sameProjectPath = (a: null | string | undefined, b: null | string | undefined): boolean =>
+  (a ?? '').replace(/[/\\]+$/, '') === (b ?? '').replace(/[/\\]+$/, '')
+
+export async function setProjectPrimaryFolder(id: string, path: string): Promise<void> {
+  const snap = snapshotProjects()
+
+  $projects.set(
+    snap.projects.map(project =>
+      project.id === id
+        ? {
+            ...project,
+            folders: project.folders.map(folder => ({ ...folder, is_primary: sameProjectPath(folder.path, path) })),
+            primary_path: path
+          }
+        : project
+    )
+  )
+  $projectTree.set(snap.tree.map(node => (node.id === id ? { ...node, path } : node)))
+
+  await persistOrRollback(snap, () => gatewayRequest('projects.set_primary', { id, path }))
+  reconcileProjects()
+}
+
+export async function removeProjectFolder(id: string, path: string): Promise<void> {
+  const snap = snapshotProjects()
+  let nextPrimary: null | string = null
+
+  $projects.set(
+    snap.projects.map(project => {
+      if (project.id !== id) {
+        return project
+      }
+
+      const folders = project.folders.filter(folder => !sameProjectPath(folder.path, path))
+      nextPrimary = sameProjectPath(project.primary_path, path) ? (folders[0]?.path ?? null) : project.primary_path
+
+      return {
+        ...project,
+        folders: folders.map(folder => ({ ...folder, is_primary: sameProjectPath(folder.path, nextPrimary) })),
+        primary_path: nextPrimary
+      }
+    })
+  )
+  $projectTree.set(snap.tree.map(node => (node.id === id && sameProjectPath(node.path, path) ? { ...node, path: nextPrimary } : node)))
+
+  await persistOrRollback(snap, () => gatewayRequest('projects.remove_folder', { id, path }))
+  reconcileProjects()
+}
+
 // True when the session currently open in the main pane belongs to `projectId`.
 // Used so deleting a project you have a session open from kicks you back to the
 // intro draft instead of stranding you in a now-orphaned view.
@@ -614,6 +667,27 @@ export async function deleteProject(id: string): Promise<void> {
 
   await persistOrRollback(snap, async () => {
     applyPayload(await gatewayRequest<ProjectsPayload>('projects.delete', { id }))
+  })
+  void refreshProjectTree()
+}
+
+export async function archiveProject(id: string): Promise<void> {
+  const snap = snapshotProjects()
+  const kickToIntro = openSessionBelongsToProject(id, snap.projects)
+
+  $projects.set(snap.projects.map(project => (project.id === id ? { ...project, archived: true } : project)))
+  $projectTree.set(snap.tree.filter(node => node.id !== id))
+
+  if (snap.active === id) {
+    $activeProjectId.set(null)
+  }
+
+  if (kickToIntro) {
+    requestFreshSession()
+  }
+
+  await persistOrRollback(snap, async () => {
+    applyPayload(await gatewayRequest<ProjectsPayload>('projects.archive', { id }))
   })
   void refreshProjectTree()
 }
