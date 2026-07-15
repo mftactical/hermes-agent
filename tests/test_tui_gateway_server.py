@@ -4557,6 +4557,26 @@ def test_commands_catalog_includes_tui_mouse_command():
     assert "/mouse" in tui_pairs
 
 
+def test_commands_catalog_can_exclude_tui_client_local_commands():
+    resp = server.handle_request(
+        {
+            "id": "1",
+            "method": "commands.catalog",
+            "params": {"include_client_local": False},
+        }
+    )
+
+    pairs = dict(resp["result"]["pairs"])
+    canon = resp["result"]["canon"]
+
+    assert "/logs" not in pairs
+    assert "/mouse" not in pairs
+    assert "/compact" not in pairs
+    assert "/compress" in pairs
+    assert "/sessions" in pairs
+    assert canon["/compact"] == "/compress"
+
+
 def test_commands_catalog_filters_gateway_only_commands_and_keeps_status_visible():
     resp = server.handle_request(
         {"id": "1", "method": "commands.catalog", "params": {}}
@@ -4572,6 +4592,7 @@ def test_commands_catalog_filters_gateway_only_commands_and_keeps_status_visible
     assert "/approve" not in pairs
     assert "/deny" not in pairs
     assert "/sethome" not in pairs
+    assert "/whoami" not in pairs
 
     assert "/update" in pairs
     assert canon["/update"] == "/update"
@@ -4580,6 +4601,7 @@ def test_commands_catalog_filters_gateway_only_commands_and_keeps_status_visible
     assert "/approve" not in canon
     assert "/deny" not in canon
     assert "/set-home" not in canon
+    assert "/whoami" not in canon
 
 
 def test_session_status_reads_live_gateway_agent(monkeypatch):
