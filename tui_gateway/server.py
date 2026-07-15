@@ -11777,12 +11777,13 @@ def _(rid, params: dict) -> dict:
                 cat_order.append(cat)
             cat_map[cat].append([c, desc])
 
-        for name, desc, cat in _TUI_EXTRA:
-            all_pairs.append([name, desc])
-            if cat not in cat_map:
-                cat_map[cat] = []
-                cat_order.append(cat)
-            cat_map[cat].append([name, desc])
+        if params.get("include_client_local", True):
+            for name, desc, cat in _TUI_EXTRA:
+                all_pairs.append([name, desc])
+                if cat not in cat_map:
+                    cat_map[cat] = []
+                    cat_order.append(cat)
+                cat_map[cat].append([name, desc])
 
         warning = ""
         try:
